@@ -3,6 +3,7 @@ import { KeyRound } from "lucide-react";
 import { authApi } from "@/api/nexusApi";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
+import { useNexus } from "@/store/nexusStore";
 
 interface AuthModalProps {
   open: boolean;
@@ -12,6 +13,7 @@ interface AuthModalProps {
 
 export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
   const { addToast } = useToast();
+  const { updateUserProfile, updateWorkspace } = useNexus();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,31 +27,51 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
     setError("");
     setLoading(true);
     try {
-      const res =
-        mode === "register"
-          ? await authApi.register({
-              email,
-              password,
-              full_name: fullName,
-              workspace_name: workspaceName,
-            })
-          : await authApi.login({ email, password });
+      if (import.meta.env.VITE_API_BASE_URL) {
+        const res =
+          mode === "register"
+            ? await authApi.register({
+                email,
+                password,
+                full_name: fullName,
+                workspace_name: workspaceName,
+              })
+            : await authApi.login({ email, password });
 
-      localStorage.setItem("nexus_access_token", res.tokens.access_token);
-      if (res.workspaces?.[0]?.id) {
-        localStorage.setItem("nexus_workspace_id", res.workspaces[0].id);
+        localStorage.setItem("nexus_access_token", res.tokens.access_token);
+        if (res.workspaces?.[0]?.id) {
+          localStorage.setItem("nexus_workspace_id", res.workspaces[0].id);
+        }
+        addToast({
+          type: "success",
+          title: mode === "register" ? "Account & workspace created" : "Signed in to NEXUS AI",
+          description: `Connected as ${res.user.email}`,
+        });
+      } else {
+        // Standalone Vercel session mode
+        if (mode === "register") {
+          updateUserProfile({
+            full_name: fullName.trim() || "Muthu",
+            email: email.trim(),
+          });
+          updateWorkspace({
+            name: workspaceName.trim() || "Muthu Enterprise",
+          });
+        } else {
+          updateUserProfile({ email: email.trim() });
+        }
+        addToast({
+          type: "success",
+          title: mode === "register" ? "Account & workspace created" : "Signed in to NEXUS AI",
+          description: `Active session for ${email.trim()}`,
+        });
       }
-      addToast({
-        type: "success",
-        title: mode === "register" ? "Account & workspace created" : "Signed in to NEXUS API",
-        description: `Connected as ${res.user.email}`,
-      });
       onAuthenticated();
       onClose();
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error
-          ?.message ?? "Unable to reach NEXUS AI backend. If the server is waking up, please wait a few seconds and try again.";
+          ?.message ?? "Authentication failed. Please check your credentials.";
       setError(msg);
     } finally {
       setLoading(false);
@@ -60,8 +82,8 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
     <Modal
       open={open}
       onClose={onClose}
-      title={mode === "register" ? "Connect & Register Workspace" : "Sign in to NEXUS API"}
-      subtitle="Authenticate with the FastAPI backend to persist agents, embeddings, and posts."
+      title={mode === "register" ? "Create Workspace Account" : "Sign in to NEXUS AI"}
+      subtitle="Register or sign in to manage autonomous agents, routing, and webhooks."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex gap-2 bg-[#0B0D12] p-1 rounded-lg border border-[#283142] text-xs">
@@ -99,7 +121,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Aarav Mehta"
+                placeholder="Muthu"
                 className="nexus-input"
               />
             </div>
@@ -109,7 +131,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
                 required
                 value={workspaceName}
                 onChange={(e) => setWorkspaceName(e.target.value)}
-                placeholder="Swiggy Enterprise"
+                placeholder="Muthu Enterprise"
                 className="nexus-input"
               />
             </div>
@@ -123,7 +145,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="aarav@swiggy.in"
+            placeholder="muthu@muthu.ai"
             className="nexus-input"
           />
         </div>
@@ -147,7 +169,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
           </button>
           <button type="submit" disabled={loading} className="nexus-btn-primary">
             <KeyRound className="w-4 h-4" />
-            {loading ? "Connecting..." : mode === "register" ? "Create Account" : "Sign In"}
+            {loading ? "Signing in..." : mode === "register" ? "Create Account" : "Sign In"}
           </button>
         </div>
       </form>
