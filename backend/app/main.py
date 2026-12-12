@@ -34,6 +34,24 @@ logger = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info("nexus_api_starting", env=settings.APP_ENV)
+    if settings.DATABASE_URL.startswith("sqlite"):
+        from pgvector.sqlalchemy import Vector
+        from sqlalchemy.dialects.postgresql import JSONB
+        from sqlalchemy.ext.compiler import compiles
+
+        from app.models import Base
+
+        @compiles(JSONB, "sqlite")
+        def _compile_jsonb_sqlite(_type, _compiler, **_kw):
+            return "JSON"
+
+        @compiles(Vector, "sqlite")
+        def _compile_vector_sqlite(_type, _compiler, **_kw):
+            return "BLOB"
+
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("sqlite_fallback_tables_initialized")
     yield
     await engine.dispose()
     logger.info("nexus_api_stopped")

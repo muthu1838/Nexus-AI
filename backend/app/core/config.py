@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -35,7 +36,11 @@ class Settings(BaseSettings):
     WEBHOOK_SIGNING_TOLERANCE_SECONDS: int = 300
 
     # Database
-    DATABASE_URL: str = "postgresql+asyncpg://nexus:nexus_dev_password@localhost:5432/nexus_ai"
+    DATABASE_URL: str = (
+        "sqlite+aiosqlite:///./nexus_live.db"
+        if os.getenv("RENDER") and not os.getenv("DATABASE_URL")
+        else "postgresql+asyncpg://nexus:nexus_dev_password@localhost:5432/nexus_ai"
+    )
     DATABASE_URL_SYNC: str = "postgresql+psycopg://nexus:nexus_dev_password@localhost:5432/nexus_ai"
     DB_POOL_SIZE: int = 10
     DB_MAX_OVERFLOW: int = 20
