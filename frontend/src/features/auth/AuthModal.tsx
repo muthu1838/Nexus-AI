@@ -49,7 +49,7 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error
-          ?.message ?? "Unable to reach FastAPI backend. Ensure uvicorn is running on :8000.";
+          ?.message ?? "Unable to reach NEXUS AI backend. If the server is waking up, please wait a few seconds and try again.";
       setError(msg);
     } finally {
       setLoading(false);

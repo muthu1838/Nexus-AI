@@ -21,7 +21,11 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     API_V1_PREFIX: str = "/api/v1"
     SECRET_KEY: str = Field(default="dev-only-secret-key-change-in-production")
-    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://nexus-ai-ashy-seven.vercel.app",
+    ]
 
     # Security & JWT
     JWT_ALGORITHM: str = "HS256"
@@ -60,6 +64,16 @@ class Settings(BaseSettings):
     # Logging
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: Literal["json", "console"] = "console"
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def normalize_async_db_url(cls, value: str) -> str:
+        if isinstance(value, str):
+            if value.startswith("postgres://"):
+                return value.replace("postgres://", "postgresql+asyncpg://", 1)
+            if value.startswith("postgresql://"):
+                return value.replace("postgresql://", "postgresql+asyncpg://", 1)
+        return value
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
