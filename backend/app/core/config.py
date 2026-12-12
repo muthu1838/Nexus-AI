@@ -1,9 +1,9 @@
 import os
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     API_V1_PREFIX: str = "/api/v1"
     SECRET_KEY: str = Field(default="dev-only-secret-key-change-in-production")
-    CORS_ORIGINS: list[str] = [
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = [
         "http://localhost:5173",
         "http://localhost:3000",
         "https://nexus-ai-ashy-seven.vercel.app",
@@ -84,7 +84,16 @@ class Settings(BaseSettings):
     @classmethod
     def parse_cors_origins(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
-            return [origin.strip() for origin in value.strip("[]").replace('"', "").split(",") if origin.strip()]
+            cleaned = [
+                origin.strip().strip('"').strip("'")
+                for origin in value.strip().strip("[]").split(",")
+                if origin.strip().strip('"').strip("'")
+            ]
+            return cleaned or [
+                "http://localhost:5173",
+                "http://localhost:3000",
+                "https://nexus-ai-ashy-seven.vercel.app",
+            ]
         return value
 
 
